@@ -1,0 +1,97 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "workerd-ftp",
+  "projectDescription": "FTP Client for use inside Cloudflare Workers, using the Cloudflare Worker TCP Sockets API.",
+  "theme": "palm",
+  "primaryColor": "#F38020",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/connecting",
+              "guides/file-operations",
+              "guides/directory-operations",
+              "guides/streaming",
+              "guides/security"
+            ]
+          },
+          {
+            "group": "Examples",
+            "pages": [
+              "examples/basic-usage",
+              "examples/upload-download",
+              "examples/cloudflare-worker"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api-reference/ftp-client",
+              "api-reference/connection-options",
+              "api-reference/ftp-file-info"
+            ]
+          },
+          {
+            "group": "Methods",
+            "pages": [
+              "api-reference/connection-methods",
+              "api-reference/file-methods",
+              "api-reference/directory-methods",
+              "api-reference/stream-methods"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Passive mode FTP for Cloudflare Workers",
+    "FTPS support via TLS",
+    "Streaming upload/download with ReadableStream and WritableStream",
+    "File and directory management (list, create, rename, delete)",
+    "Built on Cloudflare Worker TCP Sockets API"
+  ],
+  "publicApiSurface": [
+    "FTPClient",
+    "ConnectionOptions",
+    "FTPFileInfo",
+    "connect()",
+    "cwd()",
+    "chdir()",
+    "cdup()",
+    "download()",
+    "downloadReadable()",
+    "upload()",
+    "uploadWritable()",
+    "list()",
+    "extendedList()",
+    "stat()",
+    "size()",
+    "modified()",
+    "rename()",
+    "rm()",
+    "rmdir()",
+    "mkdir()",
+    "finalizeStream()",
+    "close()"
+  ]
+}
