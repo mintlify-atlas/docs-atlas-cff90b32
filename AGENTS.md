@@ -14,12 +14,12 @@
 
 ## Terminology
 
-<!-- Add product-specific terms and preferred usage -->
-<!-- Example: Use "workspace" not "project", "member" not "user" -->
+FTP-specific terms and preferred usage:
+- Use "FTP server" not "FTP host"
+- Use "connection" not "session"
+- Use "Cloudflare Worker" not "worker" or "CF Worker"
 
 ## Style preferences
-
-<!-- Add any project-specific style rules below -->
 
 - Use active voice and second person ("you")
 - Keep sentences concise — one idea per sentence
@@ -29,5 +29,7 @@
 
 ## Content boundaries
 
-<!-- Define what should and shouldn't be documented -->
-<!-- Example: Don't document internal admin features -->
+This documentation covers:
+- FTPClient API and usage in Cloudflare Workers
+- Integration with Cloudflare Workers TCP Sockets API
+- Security best practices for FTP in serverless environments

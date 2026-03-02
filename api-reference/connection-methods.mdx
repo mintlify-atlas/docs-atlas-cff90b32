@@ -1,0 +1,84 @@
+---
+title: Connection methods
+description: Manage FTP server connections with connect and close methods
+---
+
+## connect
+
+Initialize a connection to the FTP server.
+
+```typescript
+public async connect(): Promise<void>
+```
+
+This method establishes a connection to the FTP server and performs the following operations:
+
+1. Connects to the server using TCP sockets
+2. Discovers server features (FEAT command)
+3. Handles TLS handshake if secure mode is enabled
+4. Authenticates with username and password
+5. Switches to binary transfer mode
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the connection is fully established and authenticated.
+</ResponseField>
+
+### Example
+
+```typescript
+import { FTPClient } from 'workerd-ftp';
+
+const client = new FTPClient('ftp.example.com', {
+  user: 'username',
+  pass: 'password',
+  port: 21,
+  secure: true
+});
+
+await client.connect();
+```
+
+<Note>
+  The connect method must be called before using any other FTP operations.
+</Note>
+
+<Warning>
+  If secure mode is enabled but the server doesn't support TLS, a warning is logged and the connection attempts TLS anyway.
+</Warning>
+
+---
+
+## close
+
+Close the connection to the FTP server and release all resources.
+
+```typescript
+public async close(): Promise<void>
+```
+
+This method closes both the control connection and any active data connections, releasing all locks and cleaning up resources.
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when all connections are closed.
+</ResponseField>
+
+### Example
+
+```typescript
+import { FTPClient } from 'workerd-ftp';
+
+const client = new FTPClient('ftp.example.com');
+await client.connect();
+
+// ... perform FTP operations ...
+
+await client.close();
+```
+
+<Note>
+  Always call close when you're done to avoid loose connections and resource leaks.
+</Note>

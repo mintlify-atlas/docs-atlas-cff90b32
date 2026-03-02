@@ -1,0 +1,499 @@
+---
+title: FTPClient
+description: Main class for FTP operations in Cloudflare Workers using TCP Sockets API
+---
+
+## Overview
+
+The `FTPClient` class provides a complete FTP client implementation designed specifically for Cloudflare Workers. It supports standard FTP operations including file transfers, directory management, and secure connections via STARTTLS.
+
+## Constructor
+
+```typescript
+constructor(
+  readonly host: string,
+  opts?: ConnectionOptions
+)
+```
+
+<ParamField path="host" type="string" required>
+  The hostname or IP address of the FTP server you want to connect to.
+</ParamField>
+
+<ParamField path="opts" type="ConnectionOptions">
+  Optional connection configuration. See [ConnectionOptions](/api-reference/connection-options) for all available options.
+  
+  <Expandable title="Default Values">
+    - `user`: `"anonymous"`
+    - `pass`: `"anonymous"`
+    - `port`: `21`
+    - `activePort`: `20`
+    - `activeIp`: `"127.0.0.1"`
+    - `activeIpv6`: `false`
+    - `secure`: `false`
+  </Expandable>
+</ParamField>
+
+### Example
+
+```typescript
+import { FTPClient } from 'workerd-ftp';
+
+const client = new FTPClient('ftp.example.com', {
+  user: 'myuser',
+  pass: 'mypassword',
+  port: 21,
+  secure: true
+});
+```
+
+## Properties
+
+<ResponseField name="host" type="string">
+  The FTP server hostname or IP address (readonly).
+</ResponseField>
+
+## Connection Methods
+
+### connect()
+
+Initializes the connection to the FTP server.
+
+```typescript
+public async connect(): Promise<void>
+```
+
+This method performs the following operations:
+1. Establishes a TCP connection to the server
+2. Waits for the server hello message
+3. Discovers server features via the FEAT command
+4. Optionally performs STARTTLS handshake if `secure` is enabled
+5. Authenticates with provided credentials
+6. Switches to binary transfer mode
+
+<Note>
+  You must call `connect()` before performing any FTP operations.
+</Note>
+
+**Example:**
+
+```typescript
+const client = new FTPClient('ftp.example.com');
+await client.connect();
+```
+
+### close()
+
+Closes all active connections to the FTP server.
+
+```typescript
+public async close(): Promise<void>
+```
+
+<Warning>
+  Always call `close()` when you're done to avoid loose connections and resource leaks.
+</Warning>
+
+**Example:**
+
+```typescript
+try {
+  await client.connect();
+  // ... perform operations ...
+} finally {
+  await client.close();
+}
+```
+
+## Directory Navigation
+
+### cwd()
+
+Returns the current working directory (equivalent to `pwd`).
+
+```typescript
+public async cwd(): Promise<string>
+```
+
+**Returns:** The absolute path of the current working directory.
+
+**Example:**
+
+```typescript
+const currentDir = await client.cwd();
+console.log(`Current directory: ${currentDir}`);
+```
+
+### chdir()
+
+Changes the current directory (equivalent to `cd`).
+
+```typescript
+public async chdir(path: string): Promise<void>
+```
+
+<ParamField path="path" type="string" required>
+  The directory path to change to.
+</ParamField>
+
+**Example:**
+
+```typescript
+await client.chdir('/public_html');
+```
+
+### cdup()
+
+Moves to the parent directory (equivalent to `cd ..`).
+
+```typescript
+public async cdup(): Promise<void>
+```
+
+**Example:**
+
+```typescript
+await client.cdup();
+```
+
+## File Transfer Methods
+
+### download()
+
+Downloads a file from the server and returns it as a Uint8Array.
+
+```typescript
+public async download(fileName: string): Promise<Uint8Array>
+```
+
+<ParamField path="fileName" type="string" required>
+  The name or path of the file to download.
+</ParamField>
+
+**Returns:** The file contents as a Uint8Array.
+
+**Example:**
+
+```typescript
+const fileData = await client.download('document.pdf');
+```
+
+### downloadReadable()
+
+Downloads a file using a ReadableStream interface for streaming large files.
+
+```typescript
+public async downloadReadable(
+  fileName: string
+): Promise<ReadableStream<Uint8Array>>
+```
+
+<ParamField path="fileName" type="string" required>
+  The name or path of the file to download.
+</ParamField>
+
+**Returns:** A ReadableStream for the file contents.
+
+<Warning>
+  You must call `finalizeStream()` after consuming the stream to release the lock and clean up resources. Alternatively, you can use the AsyncDisposable interface.
+</Warning>
+
+**Example:**
+
+```typescript
+const stream = await client.downloadReadable('large-file.zip');
+const reader = stream.getReader();
+
+try {
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    // Process chunk...
+  }
+} finally {
+  reader.releaseLock();
+  await client.finalizeStream();
+}
+```
+
+### upload()
+
+Uploads a file to the server.
+
+```typescript
+public async upload(fileName: string, data: Uint8Array): Promise<void>
+```
+
+<ParamField path="fileName" type="string" required>
+  The name or path where the file should be stored on the server.
+</ParamField>
+
+<ParamField path="data" type="Uint8Array" required>
+  The file contents to upload.
+</ParamField>
+
+**Example:**
+
+```typescript
+const data = new TextEncoder().encode('Hello, FTP!');
+await client.upload('greeting.txt', data);
+```
+
+### uploadWritable()
+
+Uploads a file using a WritableStream interface for streaming large files.
+
+```typescript
+public async uploadWritable(
+  fileName: string,
+  allocate?: number
+): Promise<WritableStream<Uint8Array>>
+```
+
+<ParamField path="fileName" type="string" required>
+  The name or path where the file should be stored on the server.
+</ParamField>
+
+<ParamField path="allocate" type="number">
+  Number of bytes to allocate for the file. Some servers require this parameter.
+</ParamField>
+
+**Returns:** A WritableStream for uploading file contents.
+
+<Warning>
+  You must call `finalizeStream()` after closing the writer to release the lock and clean up resources. Alternatively, you can use the AsyncDisposable interface.
+</Warning>
+
+**Example:**
+
+```typescript
+const writable = await client.uploadWritable('output.txt', 1024);
+const writer = writable.getWriter();
+
+try {
+  await writer.write(new TextEncoder().encode('Line 1\n'));
+  await writer.write(new TextEncoder().encode('Line 2\n'));
+  await writer.close();
+} finally {
+  await client.finalizeStream();
+}
+```
+
+### finalizeStream()
+
+Unlocks and closes connections for streaming operations.
+
+```typescript
+public async finalizeStream(): Promise<void>
+```
+
+<Note>
+  This method must be called after using `downloadReadable()` or `uploadWritable()` to properly clean up resources.
+</Note>
+
+## File Information Methods
+
+### stat()
+
+Retrieves detailed file information from the FTP server.
+
+```typescript
+public async stat(filename: string): Promise<FTPFileInfo>
+```
+
+<ParamField path="filename" type="string" required>
+  The name or path of the file to query.
+</ParamField>
+
+**Returns:** A [FTPFileInfo](/api-reference/ftp-file-info) object containing file metadata.
+
+**Example:**
+
+```typescript
+const info = await client.stat('document.pdf');
+console.log(`File size: ${info.size} bytes`);
+console.log(`Last modified: ${info.mtime}`);
+console.log(`Is directory: ${info.isDirectory}`);
+```
+
+### size()
+
+Returns the file size in bytes.
+
+```typescript
+public async size(filename: string): Promise<number>
+```
+
+<ParamField path="filename" type="string" required>
+  The name or path of the file.
+</ParamField>
+
+**Returns:** File size in bytes.
+
+**Example:**
+
+```typescript
+const bytes = await client.size('archive.zip');
+console.log(`File is ${bytes} bytes`);
+```
+
+### modified()
+
+Returns the file's last modification time.
+
+```typescript
+public async modified(filename: string): Promise<Date>
+```
+
+<ParamField path="filename" type="string" required>
+  The name or path of the file.
+</ParamField>
+
+**Returns:** A Date object representing the last modification time.
+
+<Warning>
+  This method throws an error if the server doesn't support the MDTM feature.
+</Warning>
+
+**Example:**
+
+```typescript
+const modTime = await client.modified('data.json');
+console.log(`Last modified: ${modTime.toISOString()}`);
+```
+
+## File Operations
+
+### rename()
+
+Renames a file on the server.
+
+```typescript
+public async rename(from: string, to: string): Promise<boolean>
+```
+
+<ParamField path="from" type="string" required>
+  The current filename or path.
+</ParamField>
+
+<ParamField path="to" type="string" required>
+  The new filename or path.
+</ParamField>
+
+**Returns:** `true` on success.
+
+**Example:**
+
+```typescript
+await client.rename('old-name.txt', 'new-name.txt');
+```
+
+### rm()
+
+Deletes a file from the server.
+
+```typescript
+public async rm(fileName: string): Promise<void>
+```
+
+<ParamField path="fileName" type="string" required>
+  The name or path of the file to delete.
+</ParamField>
+
+**Example:**
+
+```typescript
+await client.rm('temporary-file.txt');
+```
+
+## Directory Operations
+
+### mkdir()
+
+Creates a directory on the server.
+
+```typescript
+public async mkdir(dirName: string): Promise<boolean>
+```
+
+<ParamField path="dirName" type="string" required>
+  The name or path of the directory to create.
+</ParamField>
+
+**Returns:** `true` on success.
+
+**Example:**
+
+```typescript
+await client.mkdir('new-folder');
+```
+
+### rmdir()
+
+Removes a directory from the server.
+
+```typescript
+public async rmdir(dirName: string): Promise<void>
+```
+
+<ParamField path="dirName" type="string" required>
+  The name or path of the directory to remove.
+</ParamField>
+
+<Warning>
+  The directory must be empty before it can be removed.
+</Warning>
+
+**Example:**
+
+```typescript
+await client.rmdir('old-folder');
+```
+
+## Directory Listing Methods
+
+### list()
+
+Retrieves a basic directory listing from the server.
+
+```typescript
+public async list(dirName?: string): Promise<string[]>
+```
+
+<ParamField path="dirName" type="string">
+  The directory to list. Defaults to the current working directory if not specified.
+</ParamField>
+
+**Returns:** An array of strings, each representing a file or directory entry.
+
+**Example:**
+
+```typescript
+const files = await client.list();
+files.forEach(file => console.log(file));
+```
+
+### extendedList()
+
+Retrieves a detailed directory listing with file metadata.
+
+```typescript
+public async extendedList(dirName?: string): Promise<Array<[string, FTPFileInfo]>>
+```
+
+<ParamField path="dirName" type="string">
+  The directory to list. Defaults to the current working directory if not specified.
+</ParamField>
+
+**Returns:** An array of tuples, where each tuple contains:
+- `[0]`: The filename (string)
+- `[1]`: A [FTPFileInfo](/api-reference/ftp-file-info) object with metadata
+
+**Example:**
+
+```typescript
+const entries = await client.extendedList('/public_html');
+for (const [name, info] of entries) {
+  console.log(`${name}: ${info.size} bytes, modified ${info.mtime}`);
+}
+```

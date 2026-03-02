@@ -1,0 +1,240 @@
+---
+title: "Connecting to FTP servers"
+description: "Learn how to establish connections to FTP servers with basic authentication, TLS/FTPS, and custom connection options"
+---
+
+## Overview
+
+The `FTPClient` class handles connections to FTP servers using Cloudflare Workers' TCP Sockets API. You can connect with basic authentication or secure your connection with TLS/FTPS.
+
+## Basic connection
+
+To connect to an FTP server, create an `FTPClient` instance and call the `connect()` method:
+
+```typescript
+import { FTPClient } from 'workerd-ftp';
+
+const client = new FTPClient('ftp.example.com', {
+  user: 'username',
+  pass: 'password',
+  port: 21
+});
+
+await client.connect();
+```
+
+<Steps>
+  <Step title="Create the client">
+    Instantiate `FTPClient` with your server hostname and optional connection options.
+  </Step>
+  
+  <Step title="Call connect()">
+    The `connect()` method establishes the connection, performs feature discovery, and authenticates.
+  </Step>
+  
+  <Step title="Start using the client">
+    Once connected, you can perform file and directory operations.
+  </Step>
+</Steps>
+
+## Connection options
+
+You can customize the connection behavior by passing a `ConnectionOptions` object:
+
+<ParamField path="user" type="string" default="anonymous">
+  Username for authentication. Defaults to `anonymous` if not specified.
+</ParamField>
+
+<ParamField path="pass" type="string" default="anonymous">
+  Password for authentication. Defaults to `anonymous` if not specified.
+</ParamField>
+
+<ParamField path="port" type="number" default="21">
+  FTP server port. Standard FTP uses port 21.
+</ParamField>
+
+<ParamField path="secure" type="boolean" default="false">
+  Enable TLS/FTPS with STARTTLS. When `true`, the client upgrades the connection to TLS.
+</ParamField>
+
+<ParamField path="activePort" type="number" default="20">
+  Port for active mode data connections.
+</ParamField>
+
+<ParamField path="activeIp" type="string" default="127.0.0.1">
+  IP address for active mode data connections.
+</ParamField>
+
+<ParamField path="activeIpv6" type="boolean" default="false">
+  Use IPv6 for active mode connections.
+</ParamField>
+
+## Secure connections (TLS/FTPS)
+
+To establish a secure connection using TLS, set the `secure` option to `true`:
+
+```typescript
+const client = new FTPClient('ftp.example.com', {
+  user: 'username',
+  pass: 'password',
+  secure: true  // Enable TLS
+});
+
+await client.connect();
+```
+
+### How TLS works
+
+When you enable the `secure` option, the client:
+
+<Steps>
+  <Step title="Discovers server features">
+    Checks if the server supports `AUTH TLS` command.
+  </Step>
+  
+  <Step title="Initiates STARTTLS">
+    Sends the `AUTH TLS` command to upgrade the control connection.
+  </Step>
+  
+  <Step title="Upgrades to TLS">
+    Performs TLS handshake using `startTls()` with the expected server hostname.
+  </Step>
+  
+  <Step title="Protects data channels">
+    Sends `PROT P` command to encrypt data connections.
+  </Step>
+</Steps>
+
+<Warning>
+If the server doesn't advertise `AUTH TLS` or `PROT` support but you've enabled `secure: true`, the client will warn you but attempt the connection anyway. Check your server's capabilities to avoid connection failures.
+</Warning>
+
+## Connection lifecycle
+
+The `connect()` method performs several operations automatically:
+
+<Tabs>
+  <Tab title="Connection sequence">
+    ```typescript
+    // 1. Establish TCP socket connection
+    // 2. Wait for server ready message (220)
+    // 3. Send FEAT command to discover server features
+    // 4. (If secure) Upgrade to TLS with AUTH TLS
+    // 5. (If secure) Enable data channel protection with PROT P
+    // 6. Send USER command with username
+    // 7. Send PASS command with password (if needed)
+    // 8. Switch to binary mode with TYPE I
+    ```
+  </Tab>
+  
+  <Tab title="Implementation">
+    The connection process is implemented in `src/classes/ftp-client.ts:72`:
+    
+    ```typescript
+    public async connect() {
+      this.conn = await connect(
+        {
+          hostname: this.host,
+          port: this.opts.port,
+        },
+        {
+          allowHalfOpen: false,
+          secureTransport: "starttls",
+        },
+      );
+      
+      // Wait for server hello
+      let status = await this.getStatus();
+      this.assertStatus(StatusCodes.Ready, status);
+      
+      // Discover features
+      status = await this.command(Commands.Features);
+      
+      // ... TLS upgrade if secure: true
+      // ... Authentication
+      // ... Binary mode
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Feature discovery
+
+During connection, the client automatically discovers server features using the `FEAT` command. This determines which advanced features are available:
+
+- **MLST/MLSD** - Machine-readable directory listings
+- **AUTH TLS** - TLS authentication methods
+- **PROT** - Data channel protection
+- **MDTM** - File modification time
+- **REST** - Resume capability
+- **EPSV** - Extended passive mode
+
+<Info>
+The client stores discovered features internally and uses them to optimize operations. For example, if `MLST` is available, the `stat()` method will use it for detailed file information.
+</Info>
+
+## Closing connections
+
+Always close your connection when you're done to avoid resource leaks:
+
+```typescript
+await client.close();
+```
+
+The `close()` method terminates both control and data connections.
+
+<Tip>
+In Cloudflare Workers, connections are tied to request lifecycle. Ensure you close connections before your worker finishes processing to maintain clean state.
+</Tip>
+
+## Example: Complete connection workflow
+
+```typescript
+import { FTPClient } from 'workerd-ftp';
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const client = new FTPClient('ftp.example.com', {
+      user: env.FTP_USER,
+      pass: env.FTP_PASS,
+      secure: true,
+      port: 21
+    });
+    
+    try {
+      // Connect to server
+      await client.connect();
+      
+      // Perform operations
+      const files = await client.list();
+      
+      return Response.json({ files });
+    } catch (error) {
+      return Response.json({ error: String(error) }, { status: 500 });
+    } finally {
+      // Always close the connection
+      await client.close();
+    }
+  }
+};
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="File operations" icon="file" href="/guides/file-operations">
+    Upload, download, and manage files
+  </Card>
+  
+  <Card title="Directory operations" icon="folder" href="/guides/directory-operations">
+    Navigate and manage directories
+  </Card>
+  
+  <Card title="Security" icon="shield" href="/guides/security">
+    Best practices for secure FTP
+  </Card>
+  
+  <Card title="Streaming" icon="water" href="/guides/streaming">
+    Stream large files efficiently
+  </Card>
+</CardGroup>

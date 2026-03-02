@@ -1,0 +1,232 @@
+---
+title: Directory methods
+description: Navigate and manage directories on the FTP server
+---
+
+## list
+
+Retrieve a plain directory listing from the server.
+
+```typescript
+public async list(dirName?: string): Promise<string[]>
+```
+
+### Parameters
+
+<ParamField path="dirName" type="string">
+  The directory path to list. If not provided, lists the current working directory.
+</ParamField>
+
+### Return type
+
+<ResponseField name="listing" type="Promise<string[]>">
+  Returns a promise that resolves to an array of strings, where each string represents a file or directory entry in plain text format.
+</ResponseField>
+
+### Example
+
+```typescript
+const files = await client.list('/home/user');
+files.forEach(file => console.log(file));
+
+// List current directory
+const currentDir = await client.list();
+```
+
+<Note>
+  This method uses the NLST command. For structured data with file metadata, use extendedList instead.
+</Note>
+
+---
+
+## extendedList
+
+Retrieve a detailed directory listing with file metadata.
+
+```typescript
+public async extendedList(dirName?: string): Promise<Array<[string, FTPFileInfo]>>
+```
+
+### Parameters
+
+<ParamField path="dirName" type="string">
+  The directory path to list. If not provided, lists the current working directory.
+</ParamField>
+
+### Return type
+
+<ResponseField name="listing" type="Promise<Array<[string, FTPFileInfo]>>">
+  Returns a promise that resolves to an array of tuples. Each tuple contains:
+  - First element: filename (string)
+  - Second element: FTPFileInfo object with metadata (size, modification time, permissions, etc.)
+</ResponseField>
+
+### Example
+
+```typescript
+const entries = await client.extendedList('/home/user');
+
+for (const [filename, info] of entries) {
+  console.log(`${filename}: ${info.size} bytes, ${info.isDirectory ? 'dir' : 'file'}`);
+  console.log(`  Modified: ${info.mtime}`);
+}
+```
+
+<Note>
+  This method uses the MLSD command which provides structured machine-readable directory listings.
+</Note>
+
+---
+
+## mkdir
+
+Create a new directory on the server.
+
+```typescript
+public async mkdir(dirName: string): Promise<boolean>
+```
+
+### Parameters
+
+<ParamField path="dirName" type="string" required>
+  The path of the directory to create on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="success" type="Promise<boolean>">
+  Returns a promise that resolves to true when the directory is successfully created.
+</ResponseField>
+
+### Example
+
+```typescript
+await client.mkdir('/home/user/newdir');
+console.log('Directory created');
+```
+
+---
+
+## rmdir
+
+Remove a directory from the server.
+
+```typescript
+public async rmdir(dirName: string): Promise<void>
+```
+
+### Parameters
+
+<ParamField path="dirName" type="string" required>
+  The path of the directory to remove from the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the directory is successfully removed.
+</ResponseField>
+
+### Example
+
+```typescript
+await client.rmdir('/home/user/olddir');
+console.log('Directory removed');
+```
+
+<Warning>
+  Most FTP servers require the directory to be empty before it can be removed.
+</Warning>
+
+---
+
+## chdir
+
+Change the current working directory.
+
+```typescript
+public async chdir(path: string): Promise<void>
+```
+
+### Parameters
+
+<ParamField path="path" type="string" required>
+  The directory path to change to on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the directory change is complete.
+</ResponseField>
+
+### Example
+
+```typescript
+await client.chdir('/home/user/documents');
+console.log('Changed to documents directory');
+
+// You can now perform operations relative to this directory
+const files = await client.list();
+```
+
+<Note>
+  This is equivalent to the Unix cd command. All subsequent operations will be relative to the new directory.
+</Note>
+
+---
+
+## cwd
+
+Get the current working directory path.
+
+```typescript
+public async cwd(): Promise<string>
+```
+
+### Return type
+
+<ResponseField name="path" type="Promise<string>">
+  Returns a promise that resolves to a string containing the absolute path of the current working directory.
+</ResponseField>
+
+### Example
+
+```typescript
+const currentPath = await client.cwd();
+console.log(`Current directory: ${currentPath}`);
+```
+
+<Note>
+  This is equivalent to the Unix pwd command.
+</Note>
+
+---
+
+## cdup
+
+Change to the parent directory.
+
+```typescript
+public async cdup(): Promise<void>
+```
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the directory change is complete.
+</ResponseField>
+
+### Example
+
+```typescript
+// Move up one directory level
+await client.cdup();
+
+const currentPath = await client.cwd();
+console.log(`Now in: ${currentPath}`);
+```
+
+<Note>
+  This is equivalent to the Unix command cd ..
+</Note>

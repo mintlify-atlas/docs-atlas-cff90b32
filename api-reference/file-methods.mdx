@@ -1,0 +1,248 @@
+---
+title: File methods
+description: Upload, download, and manage files on the FTP server
+---
+
+## download
+
+Download a file from the server as a Uint8Array.
+
+```typescript
+public async download(fileName: string): Promise<Uint8Array>
+```
+
+### Parameters
+
+<ParamField path="fileName" type="string" required>
+  The path to the file on the FTP server to download.
+</ParamField>
+
+### Return type
+
+<ResponseField name="data" type="Promise<Uint8Array>">
+  Returns a promise that resolves to the file contents as a Uint8Array.
+</ResponseField>
+
+### Example
+
+```typescript
+const fileData = await client.download('/path/to/file.txt');
+const text = new TextDecoder().decode(fileData);
+console.log(text);
+```
+
+<Note>
+  This method automatically handles stream finalization. For more control over the download stream, use downloadReadable.
+</Note>
+
+---
+
+## upload
+
+Upload a file to the server.
+
+```typescript
+public async upload(fileName: string, data: Uint8Array): Promise<void>
+```
+
+### Parameters
+
+<ParamField path="fileName" type="string" required>
+  The path where the file should be saved on the FTP server.
+</ParamField>
+
+<ParamField path="data" type="Uint8Array" required>
+  The file contents to upload as a Uint8Array.
+</ParamField>
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the upload is complete.
+</ResponseField>
+
+### Example
+
+```typescript
+const content = new TextEncoder().encode('Hello, World!');
+await client.upload('/path/to/file.txt', content);
+```
+
+<Note>
+  This method automatically handles stream finalization. For more control over the upload stream, use uploadWritable.
+</Note>
+
+---
+
+## stat
+
+Obtain detailed file information from the FTP server.
+
+```typescript
+public async stat(filename: string): Promise<FTPFileInfo>
+```
+
+### Parameters
+
+<ParamField path="filename" type="string" required>
+  The path to the file or directory on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="fileInfo" type="Promise<FTPFileInfo>">
+  Returns a promise that resolves to an FTPFileInfo object containing file metadata.
+
+  The FTPFileInfo object includes:
+  - `size`: File size in bytes
+  - `mtime`: Modification time
+  - `ctime`: Creation time
+  - `isFile`: Boolean indicating if this is a file
+  - `isDirectory`: Boolean indicating if this is a directory
+  - `isSymlink`: Boolean indicating if this is a symbolic link
+  - `ftpperms`: FTP permissions string
+  - `mediaType`: Media type if available
+  - `charset`: Character set if available
+  - Additional fields depending on server support
+</ResponseField>
+
+### Example
+
+```typescript
+const info = await client.stat('/path/to/file.txt');
+console.log(`File size: ${info.size} bytes`);
+console.log(`Modified: ${info.mtime}`);
+console.log(`Is directory: ${info.isDirectory}`);
+```
+
+<Note>
+  This method uses MLST command if supported by the server, otherwise falls back to SIZE and MDTM commands.
+</Note>
+
+---
+
+## size
+
+Get the size of a file in bytes.
+
+```typescript
+public async size(filename: string): Promise<number>
+```
+
+### Parameters
+
+<ParamField path="filename" type="string" required>
+  The path to the file on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="size" type="Promise<number>">
+  Returns a promise that resolves to the file size in bytes.
+</ResponseField>
+
+### Example
+
+```typescript
+const fileSize = await client.size('/path/to/file.txt');
+console.log(`File size: ${fileSize} bytes`);
+```
+
+---
+
+## modified
+
+Get the last modification time of a file.
+
+```typescript
+public async modified(filename: string): Promise<Date>
+```
+
+### Parameters
+
+<ParamField path="filename" type="string" required>
+  The path to the file on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="modifiedDate" type="Promise<Date>">
+  Returns a promise that resolves to a Date object representing the file's last modification time.
+</ResponseField>
+
+### Example
+
+```typescript
+const modTime = await client.modified('/path/to/file.txt');
+console.log(`Last modified: ${modTime.toISOString()}`);
+```
+
+<Warning>
+  This method requires the server to support the MDTM feature. An error is thrown if MDTM is not available.
+</Warning>
+
+---
+
+## rename
+
+Rename a file on the server.
+
+```typescript
+public async rename(from: string, to: string): Promise<boolean>
+```
+
+### Parameters
+
+<ParamField path="from" type="string" required>
+  The current path of the file on the FTP server.
+</ParamField>
+
+<ParamField path="to" type="string" required>
+  The new path for the file on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="success" type="Promise<boolean>">
+  Returns a promise that resolves to true when the rename operation succeeds.
+</ResponseField>
+
+### Example
+
+```typescript
+await client.rename('/old/path/file.txt', '/new/path/file.txt');
+console.log('File renamed successfully');
+```
+
+---
+
+## rm
+
+Remove a file from the server.
+
+```typescript
+public async rm(fileName: string): Promise<void>
+```
+
+### Parameters
+
+<ParamField path="fileName" type="string" required>
+  The path to the file to delete on the FTP server.
+</ParamField>
+
+### Return type
+
+<ResponseField name="void" type="Promise<void>">
+  Returns a promise that resolves when the file is successfully deleted.
+</ResponseField>
+
+### Example
+
+```typescript
+await client.rm('/path/to/file.txt');
+console.log('File deleted');
+```
+
+<Warning>
+  This operation is permanent and cannot be undone. Make sure you want to delete the file before calling this method.
+</Warning>

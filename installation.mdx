@@ -1,0 +1,134 @@
+---
+title: Installation
+description: Install workerd-ftp in your Cloudflare Workers project
+---
+
+# Installation
+
+Install workerd-ftp using your preferred package manager.
+
+## Package managers
+
+<CodeGroup>
+
+```bash npm
+npm install workerd-ftp
+```
+
+```bash yarn
+yarn add workerd-ftp
+```
+
+```bash pnpm
+pnpm install workerd-ftp
+```
+
+```bash bun
+bun install workerd-ftp
+```
+
+</CodeGroup>
+
+## Import the client
+
+After installation, import the `FTPClient` class in your Worker:
+
+```typescript
+import { FTPClient } from "workerd-ftp";
+```
+
+## Prerequisites
+
+Before using workerd-ftp, ensure you have the following:
+
+### Cloudflare Workers setup
+
+<Steps>
+  <Step title="Create a Workers project">
+    If you don't have a Workers project yet, create one using Wrangler:
+    
+    ```bash
+    npm create cloudflare@latest my-ftp-worker
+    ```
+    
+    Select "Hello World" Worker template when prompted.
+  </Step>
+  
+  <Step title="Enable TCP Sockets">
+    <Warning>
+      TCP Sockets require a Workers Paid plan. Free plans do not support this feature.
+    </Warning>
+    
+    TCP Sockets must be enabled in your Cloudflare account. This is available on the Workers Paid plan and above.
+  </Step>
+  
+  <Step title="Configure wrangler.toml">
+    Ensure your `wrangler.toml` has the correct compatibility settings:
+    
+    ```toml
+    name = "my-ftp-worker"
+    main = "src/index.ts"
+    compatibility_date = "2024-01-01"
+    
+    [env.production]
+    workers_dev = false
+    ```
+  </Step>
+</Steps>
+
+### FTP server access
+
+You'll need:
+- **Hostname**: The FTP server address (e.g., `ftp.example.com`)
+- **Port**: Usually port `21` for FTP or `990` for FTPS
+- **Credentials**: Username and password for authentication
+- **Security settings**: Whether to use TLS encryption (`secure: true` for FTPS)
+
+<Info>
+  workerd-ftp only supports passive mode connections, as Cloudflare Workers can only make outgoing connections.
+</Info>
+
+## TypeScript support
+
+workerd-ftp is written in TypeScript and includes full type definitions. No additional `@types` package is needed.
+
+The package exports:
+- `FTPClient` - Main client class
+- Type definitions for connection options and file information
+
+```typescript
+import { FTPClient } from "workerd-ftp";
+
+// TypeScript will automatically provide autocomplete and type checking
+const ftp = new FTPClient('ftp.example.com', {
+  port: 21,        // number
+  user: 'john',    // string
+  pass: 'secret',  // string
+  secure: false    // boolean
+});
+```
+
+## Package information
+
+- **Package name**: `workerd-ftp`
+- **npm registry**: [npmjs.com/package/workerd-ftp](https://npmjs.com/package/workerd-ftp)
+- **Repository**: [Brand-Boosting-GmbH/workerd-ftp](https://github.com/Brand-Boosting-GmbH/workerd-ftp)
+- **License**: MIT
+
+## Verify installation
+
+To verify workerd-ftp is installed correctly, check your `package.json`:
+
+```json
+{
+  "dependencies": {
+    "workerd-ftp": "^0.1.3"
+  }
+}
+```
+
+## Next steps
+
+<Card title="Quick start" icon="rocket" href="/quickstart">
+  Learn how to connect to an FTP server and perform basic operations
+</Card>

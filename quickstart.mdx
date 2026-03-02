@@ -1,80 +1,317 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick start
+description: Get started with workerd-ftp in minutes
 ---
 
-## Get started in three steps
+# Quick start
 
-Get your documentation site running locally and make your first customization.
+This guide will help you connect to an FTP server and perform common operations using workerd-ftp.
 
-### Step 1: Set up your local environment
+## Basic setup
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+<Steps>
+  <Step title="Import FTPClient">
+    Start by importing the client in your Worker:
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```typescript
+    import { FTPClient } from "workerd-ftp";
+    ```
+  </Step>
+  
+  <Step title="Create a client instance">
+    Initialize the client with your FTP server details:
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+    ```typescript
+    const ftp = new FTPClient('ftp.example.com', {
+      port: 21,
+      user: 'your-username',
+      pass: 'your-password',
+      secure: false
+    });
+    ```
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    <Info>
+      Set `secure: true` to enable FTPS with TLS encryption.
+    </Info>
+  </Step>
+  
+  <Step title="Connect to the server">
+    Establish the connection:
+    
+    ```typescript
+    await ftp.connect();
+    ```
+    
+    This method handles authentication, feature discovery, and protocol negotiation automatically.
+  </Step>
+</Steps>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Connection options
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+The `FTPClient` constructor accepts these options:
 
-### Step 3: Go live
+```typescript
+interface ConnectionOptions {
+  user?: string;        // Default: 'anonymous'
+  pass?: string;        // Default: 'anonymous'
+  port?: number;        // Default: 21
+  activePort?: number;  // Default: 20 (not used in passive mode)
+  activeIp?: string;    // Default: '127.0.0.1' (not used in passive mode)
+  activeIpv6?: boolean; // Default: false
+  secure?: boolean;     // Default: false (set true for FTPS)
+}
+```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+## Common operations
+
+### Upload a file
+
+Upload a file from a string or Uint8Array:
+
+```typescript
+// Upload text content
+const content = 'Hello, World!';
+await ftp.upload('hello.txt', new TextEncoder().encode(content));
+
+// Upload binary data
+const binaryData = new Uint8Array([0x48, 0x65, 0x6c, 0x6c, 0x6f]);
+await ftp.upload('data.bin', binaryData);
+```
+
+### Download a file
+
+Download a file as a Uint8Array:
+
+```typescript
+const fileData = await ftp.download('hello.txt');
+const text = new TextDecoder().decode(fileData);
+console.log(text); // 'Hello, World!'
+```
+
+### List directory contents
+
+Get a simple list of files and directories:
+
+```typescript
+const files = await ftp.list();
+console.log(files);
+// ['file1.txt', 'file2.pdf', 'subdirectory']
+
+// List a specific directory
+const uploads = await ftp.list('/uploads');
+```
+
+Get detailed file information:
+
+```typescript
+const entries = await ftp.extendedList();
+for (const [name, info] of entries) {
+  console.log(`${name}: ${info.size} bytes, modified ${info.mtime}`);
+  console.log(`  Is file: ${info.isFile}, Is directory: ${info.isDirectory}`);
+}
+```
+
+### Navigate directories
+
+```typescript
+// Get current working directory
+const currentDir = await ftp.cwd();
+console.log(`Current directory: ${currentDir}`);
+
+// Change directory
+await ftp.chdir('/uploads');
+
+// Go up one level (like 'cd ..')
+await ftp.cdup();
+```
+
+### Create and remove directories
+
+```typescript
+// Create a directory
+await ftp.mkdir('new-folder');
+
+// Remove an empty directory
+await ftp.rmdir('old-folder');
+```
+
+### Rename files or directories
+
+```typescript
+await ftp.rename('old-name.txt', 'new-name.txt');
+await ftp.rename('old-folder', 'new-folder');
+```
+
+### Delete files
+
+```typescript
+await ftp.rm('unwanted-file.txt');
+```
+
+### Get file information
+
+```typescript
+// Get file size in bytes
+const size = await ftp.size('document.pdf');
+console.log(`File size: ${size} bytes`);
+
+// Get modification time
+const modifiedDate = await ftp.modified('document.pdf');
+console.log(`Last modified: ${modifiedDate}`);
+
+// Get complete file stats
+const stats = await ftp.stat('document.pdf');
+console.log(stats.size, stats.mtime, stats.isFile);
+```
+
+## Advanced: Streaming uploads and downloads
+
+For large files, use streaming interfaces to avoid loading entire files into memory.
+
+### Streaming downloads
+
+```typescript
+const readable = await ftp.downloadReadable('large-file.zip');
+
+// Process the stream
+const reader = readable.getReader();
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  // Process chunk (value is Uint8Array)
+  console.log(`Received ${value.length} bytes`);
+}
+
+// Important: finalize the stream when done
+await ftp.finalizeStream();
+```
+
+### Streaming uploads
+
+```typescript
+const writable = await ftp.uploadWritable('large-upload.zip', 1024000);
+const writer = writable.getWriter();
+
+// Write chunks
+await writer.write(new Uint8Array([/* chunk 1 */]));
+await writer.write(new Uint8Array([/* chunk 2 */]));
+
+// Close the writer
+await writer.close();
+
+// Important: finalize the stream when done
+await ftp.finalizeStream();
+```
+
+<Warning>
+  Always call `ftp.finalizeStream()` after using streaming methods to release locks and close connections properly.
+</Warning>
+
+## Complete example Worker
+
+Here's a complete Cloudflare Worker that handles FTP operations:
+
+```typescript
+import { FTPClient } from "workerd-ftp";
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const ftp = new FTPClient(env.FTP_HOST, {
+      port: 21,
+      user: env.FTP_USER,
+      pass: env.FTP_PASS,
+      secure: false
+    });
+
+    try {
+      // Connect to the server
+      await ftp.connect();
+
+      // Get current directory
+      const cwd = await ftp.cwd();
+
+      // Upload a file
+      const timestamp = new Date().toISOString();
+      const content = `Worker executed at ${timestamp}`;
+      await ftp.upload('log.txt', new TextEncoder().encode(content));
+
+      // List files
+      const files = await ftp.list();
+
+      // Download the file we just uploaded
+      const downloaded = await ftp.download('log.txt');
+      const text = new TextDecoder().decode(downloaded);
+
+      return new Response(JSON.stringify({
+        success: true,
+        currentDirectory: cwd,
+        files: files,
+        uploadedContent: text
+      }), {
+        headers: { 'Content-Type': 'application/json' }
+      });
+    } catch (error) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: error.message
+      }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    } finally {
+      // Always close the connection
+      await ftp.close();
+    }
+  }
+};
+```
+
+### Environment variables
+
+Add these secrets to your Worker using Wrangler:
+
+```bash
+wrangler secret put FTP_HOST
+wrangler secret put FTP_USER
+wrangler secret put FTP_PASS
+```
+
+Define the types in your `env` interface:
+
+```typescript
+interface Env {
+  FTP_HOST: string;
+  FTP_USER: string;
+  FTP_PASS: string;
+}
+```
+
+## Error handling
+
+<Tip>
+  Always wrap FTP operations in try-catch blocks and call `ftp.close()` in a finally block to ensure proper cleanup.
+</Tip>
+
+```typescript
+try {
+  await ftp.connect();
+  await ftp.upload('file.txt', data);
+} catch (error) {
+  console.error('FTP operation failed:', error);
+  // Handle error appropriately
+} finally {
+  await ftp.close();
+}
+```
+
+## Best practices
+
+1. **Always close connections**: Call `await ftp.close()` when you're done to avoid leaving connections open
+2. **Use environment variables**: Store FTP credentials as Worker secrets, never hardcode them
+3. **Handle errors gracefully**: FTP operations can fail due to network issues, permissions, or server errors
+4. **Use streaming for large files**: Avoid memory issues by using `downloadReadable()` and `uploadWritable()` for large files
+5. **Finalize streams**: Always call `finalizeStream()` after using streaming methods
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+Now that you're familiar with the basics, explore the full API reference to learn about all available methods and options.
